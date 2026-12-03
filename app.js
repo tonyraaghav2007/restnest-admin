@@ -514,6 +514,22 @@ function getFilteredOrders() {
     });
 }
 
+function formatDateTimeParts(value) {
+    if (!value) return null;
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return null;
+    return {
+        dateStr: date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+        timeStr: date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+    };
+}
+
+function renderDateTimeCell(value) {
+    const parts = formatDateTimeParts(value);
+    if (!parts) return '<span class="datetime-empty">N/A</span>';
+    return `<div class="datetime-cell"><span class="datetime-date">${parts.dateStr}</span><span class="datetime-time">${parts.timeStr}</span></div>`;
+}
+
 function formatCurrency(n) {
     return 'Rs. ' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
@@ -812,6 +828,7 @@ function renderOrders() {
                             <input type="checkbox" class="order-checkbox" id="select-all-orders" onchange="toggleSelectAllOrders(this.checked)" ${visibleOrders.length > 0 && visibleOrders.every(o => state.selectedOrderIds.has(o.id)) ? 'checked' : ''} title="Select All">
                         </th>
                         <th>ID</th>
+                        <th>Date &amp; Time</th>
                         <th>Customer</th>
                         <th>User Type</th>
                         <th>Payment</th>
@@ -833,6 +850,7 @@ function renderOrders() {
                                 <input type="checkbox" class="order-checkbox" onchange="toggleSelectOrder('${order.id}', this.checked)" ${state.selectedOrderIds.has(order.id) ? 'checked' : ''}>
                             </td>
                             <td class="order-id">#${(order.id || '').slice(-6)}</td>
+                            <td>${renderDateTimeCell(order.created_at)}</td>
                             <td>${escapeHtml(order.customer_name || '')}</td>
                             <td>${order.user_id ? '<span style="background:var(--success);color:white;padding:2px 6px;border-radius:4px;font-size:0.7rem;">Registered</span>' : '<span style="background:#aaa;color:white;padding:2px 6px;border-radius:4px;font-size:0.7rem;">Guest</span>'}</td>
                             <td>
@@ -1168,6 +1186,13 @@ function openOrderDetail(id) {
                     </div>
                 </div>
                 <div class="detail-info-row">
+                    <span class="info-icon">${ICONS.info}</span>
+                    <div>
+                        <div class="info-label">Order Date &amp; Time</div>
+                        <div class="info-value">${(() => { const dt = formatDateTimeParts(order.created_at); return dt ? `${dt.dateStr}, ${dt.timeStr}` : 'N/A'; })()}</div>
+                    </div>
+                </div>
+                <div class="detail-info-row">
                     <span class="info-icon">${ICONS.person}</span>
                     <div>
                         <div class="info-label">Customer</div>
@@ -1381,76 +1406,87 @@ function renderBulk() {
             </div>
         </div>
 
-        <div class="orders-filter-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button class="orders-filter-btn ${state.bulkStatusFilter === 'all' ? 'active' : ''}" onclick="state.bulkStatusFilter='all';renderBulk()">
-                    All (${state.bulkOrders.length})
-                </button>
-                <button class="orders-filter-btn ${state.bulkStatusFilter === 'pending' ? 'active' : ''}" onclick="state.bulkStatusFilter='pending';renderBulk()">
-                    Pending (${pendingCount})
-                </button>
-                <button class="orders-filter-btn ${state.bulkStatusFilter === 'called' ? 'active' : ''}" onclick="state.bulkStatusFilter='called';renderBulk()">
-                    Called (${calledCount})
-                </button>
-                <button class="orders-filter-btn ${state.bulkStatusFilter === 'fraud' ? 'active' : ''}" onclick="state.bulkStatusFilter='fraud';renderBulk()">
-                    Fraud (${fraudCount})
-                </button>
-            </div>
-            ${visibleBulk.length ? `
-            <div style="display:flex;align-items:center;gap:8px;font-size:0.85rem;color:var(--text-secondary);">
-                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-                    <input type="checkbox" id="select-all-bulk" class="order-checkbox" onchange="toggleSelectAllBulkOrders(this.checked)" ${visibleBulk.length > 0 && visibleBulk.every(b => state.selectedBulkOrderIds.has(b.id)) ? 'checked' : ''}>
-                    <span>Select All (${visibleBulk.length})</span>
-                </label>
-            </div>
-            ` : ''}
+        <div class="orders-filter-bar">
+            <button class="orders-filter-btn ${state.bulkStatusFilter === 'all' ? 'active' : ''}" onclick="state.bulkStatusFilter='all';renderBulk()">
+                All (${state.bulkOrders.length})
+            </button>
+            <button class="orders-filter-btn ${state.bulkStatusFilter === 'pending' ? 'active' : ''}" onclick="state.bulkStatusFilter='pending';renderBulk()">
+                Pending (${pendingCount})
+            </button>
+            <button class="orders-filter-btn ${state.bulkStatusFilter === 'called' ? 'active' : ''}" onclick="state.bulkStatusFilter='called';renderBulk()">
+                Called (${calledCount})
+            </button>
+            <button class="orders-filter-btn ${state.bulkStatusFilter === 'fraud' ? 'active' : ''}" onclick="state.bulkStatusFilter='fraud';renderBulk()">
+                Fraud (${fraudCount})
+            </button>
         </div>
 
         ${visibleBulk.length ? `
-        <div class="bulk-grid">
-            ${visibleBulk.map(order => {
-                const isSelected = state.selectedBulkOrderIds.has(order.id);
-                const currentStatus = order.status || 'Pending';
-                return `
-                <div class="bulk-card ${isSelected ? 'selected' : ''}" id="bulk-card-${order.id}">
-                    <div class="bulk-card-header">
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <input type="checkbox" class="order-checkbox" onchange="toggleSelectBulkOrder('${order.id}', this.checked)" ${isSelected ? 'checked' : ''}>
-                            <span class="bulk-card-id">${escapeHtml(order.id || '')}</span>
-                        </div>
-                        <div class="bulk-card-actions">
-                            <div class="status-dropdown">
-                                <span class="status-badge ${statusClass(currentStatus)}" onclick="this.nextElementSibling.classList.toggle('open')">
-                                    ${currentStatus}
-                                    <span class="badge-arrow">▼</span>
-                                </span>
-                                <div class="status-dropdown-menu align-right">
-                                    ${['Pending', 'Called', 'Fraud'].map(s => `
-                                        <button onclick="handleBulkStatusChange('${order.id}','${s}');this.closest('.status-dropdown-menu').classList.remove('open')">${s}</button>
-                                    `).join('')}
+        <div class="orders-table-wrapper">
+            <table class="orders-table bulk-table">
+                <thead>
+                    <tr>
+                        <th style="width:38px;text-align:center;">
+                            <input type="checkbox" id="select-all-bulk" class="order-checkbox" onchange="toggleSelectAllBulkOrders(this.checked)" ${visibleBulk.length > 0 && visibleBulk.every(b => state.selectedBulkOrderIds.has(b.id)) ? 'checked' : ''} title="Select All">
+                        </th>
+                        <th>ID</th>
+                        <th>Date &amp; Time</th>
+                        <th>Business</th>
+                        <th>Contact</th>
+                        <th>Location</th>
+                        <th>Qty</th>
+                        <th>Notes</th>
+                        <th>Status</th>
+                        <th style="text-align:right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${visibleBulk.map(order => {
+                        const isSelected = state.selectedBulkOrderIds.has(order.id);
+                        const currentStatus = order.status || 'Pending';
+                        const contactName = ((order.first_name || '') + ' ' + (order.last_name || '')).trim();
+                        const locationText = order.city ? (order.city + (order.state ? ', ' + order.state : '')) : (order.address || 'N/A');
+                        return `
+                        <tr class="${isSelected ? 'selected' : ''}" id="bulk-row-${order.id}" style="cursor:default;">
+                            <td style="text-align:center;">
+                                <input type="checkbox" class="order-checkbox" onchange="toggleSelectBulkOrder('${order.id}', this.checked)" ${isSelected ? 'checked' : ''}>
+                            </td>
+                            <td class="order-id" title="${escapeHtml(order.id || '')}">${escapeHtml(order.id || '')}</td>
+                            <td>${renderDateTimeCell(order.created_at)}</td>
+                            <td><strong>${escapeHtml(order.business_name || 'N/A')}</strong></td>
+                            <td>
+                                <div class="bulk-contact-cell">
+                                    <span class="bulk-contact-name">${escapeHtml(contactName || 'N/A')}</span>
+                                    ${order.email ? `<span class="bulk-contact-meta">${escapeHtml(order.email)}</span>` : ''}
+                                    ${order.phone ? `<span class="bulk-contact-meta">${escapeHtml(order.phone)}</span>` : ''}
                                 </div>
-                            </div>
-                            <button class="bulk-card-delete-btn" onclick="handleDeleteBulkOrder('${order.id}')" title="Delete Bulk Request">
-                                ${ICONS.trash}
-                            </button>
-                        </div>
-                    </div>
-                    <div class="bulk-card-business">${escapeHtml(order.business_name || 'N/A')}</div>
-                    <span class="bulk-card-qty">Qty: ${order.quantity || 0}</span>
-                    <div class="bulk-card-contact">
-                        <span>👤 ${escapeHtml((order.first_name || '') + ' ' + (order.last_name || ''))}</span>
-                        <span>📧 ${escapeHtml(order.email || '')}</span>
-                        <span>📞 ${escapeHtml(order.phone || '')}</span>
-                        <span>📍 ${escapeHtml(order.city ? (order.city + (order.state ? ', ' + order.state : '')) : (order.address || 'N/A'))}</span>
-                    </div>
-                    ${order.notes ? `
-                    <div style="margin-top:0.75rem;padding-top:0.5rem;border-top:1px dashed var(--border-color);font-size:0.8rem;color:var(--text-secondary);">
-                        <strong>Notes:</strong> ${escapeHtml(order.notes)}
-                    </div>
-                    ` : ''}
-                </div>
-            `;
-            }).join('')}
+                            </td>
+                            <td>${escapeHtml(locationText)}</td>
+                            <td><span class="bulk-card-qty">${order.quantity || 0}</span></td>
+                            <td class="bulk-notes-cell" title="${escapeHtml(order.notes || '')}">${order.notes ? escapeHtml(order.notes) : '<span class="datetime-empty">—</span>'}</td>
+                            <td>
+                                <div class="status-dropdown">
+                                    <span class="status-badge ${statusClass(currentStatus)}" onclick="this.nextElementSibling.classList.toggle('open')">
+                                        ${currentStatus}
+                                        <span class="badge-arrow">▼</span>
+                                    </span>
+                                    <div class="status-dropdown-menu align-right">
+                                        ${['Pending', 'Called', 'Fraud'].map(s => `
+                                            <button onclick="handleBulkStatusChange('${order.id}','${s}');this.closest('.status-dropdown-menu').classList.remove('open')">${s}</button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="text-align:right;">
+                                <button class="bulk-card-delete-btn" onclick="handleDeleteBulkOrder('${order.id}')" title="Delete Bulk Request">
+                                    ${ICONS.trash}
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                    }).join('')}
+                </tbody>
+            </table>
         </div>
         ` : `
         <div class="empty-state">
@@ -1467,9 +1503,9 @@ window.toggleSelectBulkOrder = function(id, isChecked) {
     } else {
         state.selectedBulkOrderIds.delete(id);
     }
-    const card = document.getElementById(`bulk-card-${id}`);
-    if (card) {
-        card.classList.toggle('selected', isChecked);
+    const row = document.getElementById(`bulk-row-${id}`);
+    if (row) {
+        row.classList.toggle('selected', isChecked);
     }
     const btn = document.getElementById('delete-selected-bulk-btn');
     if (btn) {
